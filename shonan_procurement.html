@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบจัดซื้อ - Shonan Unitech (Thailand)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --primary: #0d2f6e;
+    --primary-dark: #081d46;
+    --primary-light: #1a4a9e;
+    --accent: #2563eb;
+    --accent-light: #dbeafe;
+    --surface-0: #f1f5f9;
+    --surface-1: #ffffff;
+    --surface-2: #f8fafc;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #94a3b8;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --success: #16a34a;
+    --success-bg: #dcfce7;
+    --warning: #d97706;
+    --warning-bg: #fef3c7;
+    --danger: #dc2626;
+    --danger-bg: #fee2e2;
+    --radius: 8px;
+    --sidebar-w: 260px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--surface-0); color: var(--text-primary); font-size: 14px; line-height: 1.6; overflow-x: hidden; }
+
+  /* SIDEBAR */
+  .sidebar {
+    position: fixed; top: 0; left: 0; height: 100vh; width: var(--sidebar-w);
+    background: var(--primary-dark); color: #fff; display: flex; flex-direction: column;
+    z-index: 1000; transition: transform 0.3s ease; overflow-y: auto;
+  }
+  .sidebar.closed { transform: translateX(-100%); }
+  .sidebar-logo {
+    padding: 20px 16px 16px; border-bottom: 1px solid rgba(255,255,255,0.1);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo-icon { width: 36px; height: 36px; background: #2563eb; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; flex-shrink: 0; }
+  .logo-text { font-size: 13px; font-weight: 600; line-height: 1.3; }
+  .logo-sub { font-size: 11px; color: rgba(255,255,255,0.5); }
+  .sidebar-nav { flex: 1; padding: 8px 0; }
+  .nav-section { padding: 12px 16px 4px; font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.08em; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+    cursor: pointer; transition: background 0.15s; font-size: 13px; border: none;
+    background: none; color: rgba(255,255,255,0.75); width: 100%; text-align: left;
+    border-left: 3px solid transparent;
+  }
+  .nav-item:hover { background: rgba(255,255,255,0.07); color: #fff; }
+  .nav-item.active { background: rgba(37,99,235,0.25); color: #fff; border-left-color: #2563eb; }
+  .nav-icon { font-size: 18px; width: 20px; text-align: center; }
+  .sidebar-footer { padding: 12px 16px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 11px; color: rgba(255,255,255,0.4); }
+
+  /* TOPBAR */
+  .topbar {
+    position: fixed; top: 0; left: var(--sidebar-w); right: 0; height: 56px;
+    background: var(--surface-1); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; z-index: 900; transition: left 0.3s ease;
+  }
+  .topbar.full { left: 0; }
+  .hamburger {
+    display: none; background: none; border: none; cursor: pointer;
+    font-size: 22px; color: var(--text-primary); padding: 4px;
+  }
+  .topbar-title { font-weight: 600; font-size: 15px; color: var(--primary-dark); }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .badge-pill { background: var(--accent-light); color: var(--accent); border-radius: 20px; padding: 3px 10px; font-size: 11px; font-weight: 600; }
+  .user-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 999; }
+  .overlay.show { display: block; }
+
+  /* MAIN */
+  .main { margin-left: var(--sidebar-w); padding-top: 56px; min-height: 100vh; transition: margin-left 0.3s ease; }
+  .main.full { margin-left: 0; }
+  .page { display: none; padding: 24px; overflow-y: auto; }
+  .page.active { display: block; }
+
+  /* CARDS */
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  .card-title { font-size: 15px; font-weight: 600; color: var(--primary-dark); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+
+  /* KPI CARDS */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .kpi-card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; }
+  .kpi-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .kpi-value { font-size: 24px; font-weight: 600; color: var(--primary-dark); }
+  .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .kpi-accent { border-left: 4px solid var(--accent); }
+  .kpi-success { border-left: 4px solid var(--success); }
+  .kpi-warning { border-left: 4px solid var(--warning); }
+  .kpi-danger { border-left: 4px solid var(--danger); }
+
+  /* TABLES */
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 600px; }
+  th { background: var(--surface-2); color: var(--text-secondary); font-weight: 600; padding: 10px 12px; text-align: left; border-bottom: 2px solid var(--border); font-size: 12px; white-space: nowrap; }
+  td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:hover td { background: var(--surface-2); }
+
+  /* BADGES */
+  .badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .badge-success { background: var(--success-bg); color: #15803d; }
+  .badge-warning { background: var(--warning-bg); color: #92400e; }
+  .badge-danger { background: var(--danger-bg); color: #991b1b; }
+  .badge-info { background: var(--accent-light); color: #1d4ed8; }
+  .badge-neutral { background: #f1f5f9; color: #475569; }
+  .badge-purple { background: #f3e8ff; color: #6b21a8; }
+
+  /* BUTTONS */
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: var(--radius); font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid var(--border-strong); background: var(--surface-1); color: var(--text-primary); transition: all 0.15s; white-space: nowrap; }
+  .btn:hover { background: var(--surface-0); }
+  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-primary:hover { background: var(--primary-light); border-color: var(--primary-light); }
+  .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
+  .btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+  .btn-sm { padding: 4px 10px; font-size: 12px; }
+  .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* FORMS */
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .form-control { padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); font-size: 13px; background: var(--surface-1); color: var(--text-primary); transition: border-color 0.15s; width: 100%; }
+  .form-control:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+  select.form-control { cursor: pointer; }
+
+  /* STATUS PIPELINE */
+  .pipeline { display: flex; align-items: center; gap: 0; margin: 16px 0; overflow-x: auto; padding-bottom: 8px; }
+  .pipeline-step { display: flex; flex-direction: column; align-items: center; min-width: 100px; }
+  .pipeline-dot { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; border: 2px solid var(--border); background: var(--surface-1); }
+  .pipeline-dot.done { background: var(--success); border-color: var(--success); color: #fff; }
+  .pipeline-dot.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pipeline-dot.pending { background: var(--surface-2); }
+  .pipeline-label { font-size: 10px; color: var(--text-secondary); margin-top: 4px; text-align: center; }
+  .pipeline-line { flex: 1; height: 2px; background: var(--border); min-width: 30px; }
+  .pipeline-line.done { background: var(--success); }
+
+  /* STOCK STATUS BARS */
+  .stock-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+  .stock-item { flex: 1; min-width: 120px; background: var(--surface-2); border-radius: var(--radius); padding: 12px; border-left: 4px solid; }
+  .stock-item.total { border-color: var(--accent); }
+  .stock-item.normal { border-color: var(--success); }
+  .stock-item.reorder { border-color: var(--warning); }
+  .stock-item.low { border-color: #f97316; }
+  .stock-item.out { border-color: var(--danger); }
+  .stock-num { font-size: 20px; font-weight: 700; }
+  .stock-lbl { font-size: 11px; color: var(--text-secondary); }
+
+  /* SCORE BARS */
+  .score-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .score-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .score-fill { height: 100%; border-radius: 3px; }
+
+  /* MODAL */
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 2000; align-items: center; justify-content: center; padding: 16px; }
+  .modal-bg.show { display: flex; }
+  .modal { background: var(--surface-1); border-radius: 12px; width: 100%; max-width: 640px; max-height: 90vh; overflow-y: auto; }
+  .modal-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .modal-body { padding: 20px; }
+  .modal-footer { padding: 16px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+  .close-btn { background: none; border: none; cursor: pointer; font-size: 20px; color: var(--text-secondary); padding: 2px; }
+
+  /* ALERTS */
+  .alert { padding: 12px 16px; border-radius: var(--radius); margin-bottom: 12px; font-size: 13px; }
+  .alert-success { background: var(--success-bg); color: #166534; border-left: 4px solid var(--success); }
+  .alert-warning { background: var(--warning-bg); color: #92400e; border-left: 4px solid var(--warning); }
+  .alert-info { background: var(--accent-light); color: #1e40af; border-left: 4px solid var(--accent); }
+
+  /* SECTION HEADER */
+  .section-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  .section-title { font-size: 18px; font-weight: 700; color: var(--primary-dark); }
+  .section-sub { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+
+  /* COLOR CODED DEPT */
+  .dept-row-blue td { border-left: 4px solid #2563eb; }
+  .dept-row-green td { border-left: 4px solid #16a34a; }
+  .dept-row-orange td { border-left: 4px solid #ea580c; }
+  .dept-row-purple td { border-left: 4px solid #7c3aed; }
+  .dept-tag { display: inline-flex; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .dept-production { background: #dbeafe; color: #1d4ed8; }
+  .dept-maintenance { background: #dcfce7; color: #166534; }
+  .dept-qa { background: #fef3c7; color: #92400e; }
+  .dept-warehouse { background: #f3e8ff; color: #6b21a8; }
+
+  /* TIMELINE */
+  .timeline { padding: 8px 0; }
+  .tl-item { display: flex; gap: 12px; padding: 8px 0; }
+  .tl-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+  .tl-line { width: 1px; background: var(--border); margin-left: 4px; }
+  .tl-content { flex: 1; }
+  .tl-time { font-size: 11px; color: var(--text-muted); }
+
+  /* RESPONSIVE */
+  @media (max-width: 768px) {
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); }
+    .topbar { left: 0; }
+    .main { margin-left: 0; }
+    .hamburger { display: flex; align-items: center; justify-content: center; }
+    .page { padding: 16px; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .form-grid { grid-template-columns: 1fr; }
+    .btn-group { flex-direction: column; }
+    .pipeline { overflow-x: auto; }
+    table { min-width: 500px; }
+  }
+  @media (max-width: 400px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+  }
+
+  /* MISC */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+  .text-muted { color: var(--text-muted); font-size: 12px; }
+  .flex { display: flex; }
+  .items-center { align-items: center; }
+  .gap-2 { gap: 8px; }
+  .gap-3 { gap: 12px; }
+  .mt-2 { margin-top: 8px; }
+  .mt-3 { margin-top: 12px; }
+  .mb-3 { margin-bottom: 12px; }
+  .justify-between { justify-content: space-between; }
+  .flex-wrap { flex-wrap: wrap; }
+  .font-600 { font-weight: 600; }
+  .compare-winner { background: #f0fdf4; }
+  .star { color: #f59e0b; }
+  .notification { position: fixed; bottom: 24px; right: 24px; background: var(--primary-dark); color: #fff; border-radius: 10px; padding: 14px 20px; font-size: 13px; z-index: 3000; display: none; max-width: 320px; box-shadow: 0 4px 20px rgba(0,0,0,0.2); }
+  .notification.show { display: block; animation: slideup 0.3s ease; }
+  @keyframes slideup { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .img-upload-box { border: 2px dashed var(--border-strong); border-radius: var(--radius); padding: 24px; text-align: center; cursor: pointer; color: var(--text-muted); font-size: 13px; transition: border-color 0.15s; }
+  .img-upload-box:hover { border-color: var(--accent); color: var(--accent); }
+  .approval-chain { display: flex; gap: 0; overflow-x: auto; padding-bottom: 4px; }
+  .approval-node { display: flex; flex-direction: column; align-items: center; }
+  .approval-box { border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 10px 14px; font-size: 12px; text-align: center; min-width: 110px; background: var(--surface-1); }
+  .approval-arrow { padding: 0 8px; color: var(--text-muted); display: flex; align-items: center; font-size: 18px; }
+  .chart-bar-wrap { display: flex; flex-direction: column; gap: 6px; }
+  .chart-bar-row { display: flex; align-items: center; gap: 8px; }
+  .chart-bar-label { width: 100px; font-size: 12px; color: var(--text-secondary); text-align: right; flex-shrink: 0; }
+  .chart-bar-outer { flex: 1; background: var(--surface-0); border-radius: 4px; height: 20px; overflow: hidden; }
+  .chart-bar-inner { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; font-size: 11px; color: #fff; font-weight: 600; transition: width 0.5s ease; }
+  .chart-bar-val { font-size: 12px; color: var(--text-secondary); width: 60px; flex-shrink: 0; }
+  .file-sim-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px dashed var(--accent); border-radius: var(--radius); font-size: 12px; color: var(--accent); cursor: pointer; background: none; }
+  .file-sim-btn:hover { background: var(--accent-light); }
+  .w-full { width: 100%; }
+  .text-right { text-align: right; }
+  .text-center { text-align: center; }
+  .bold { font-weight: 700; }
+  .color-success { color: var(--success); }
+  .color-danger { color: var(--danger); }
+  .color-warning { color: var(--warning); }
+  .signature-bar { background: linear-gradient(90deg, var(--primary-dark), var(--primary-light)); height: 4px; border-radius: 2px; width: 100%; margin-bottom: 24px; }
+</style>
+</head>
+<body>
+
+<!-- Overlay for mobile -->
+<div class="overlay" id="overlay" onclick="closeSidebar()"></div>
+
+<!-- Sidebar -->
+<nav class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">SU</div>
+    <div>
+      <div class="logo-text">Shonan Unitech</div>
+      <div class="logo-sub">ระบบจัดซื้อ Procurement</div>
+    </div>
+  </div>
+  <div class="sidebar-nav">
+    <div class="nav-section">ภาพรวม</div>
+    <button class="nav-item active" onclick="showPage('dashboard', this)">
+      <span class="nav-icon">📊</span> แดชบอร์ด
+    </button>
+    <div class="nav-section">เอกสารจัดซื้อ</div>
+    <button class="nav-item" onclick="showPage('price-compare', this)">
+      <span class="nav-icon">💹</span> เปรียบเทียบราคา
+    </button>
+    <button class="nav-item" onclick="showPage('pr', this)">
+      <span class="nav-icon">📋</span> ใบขอซื้อ (PR)
+    </button>
+    <button class="nav-item" onclick="showPage('po', this)">
+      <span class="nav-icon">📦</span> ใบสั่งซื้อ (PO)
+    </button>
+    <div class="nav-section">ระบบติดตาม</div>
+    <button class="nav-item" onclick="showPage('tracking', this)">
+      <span class="nav-icon">🚚</span> ติดตามสถานะ
+    </button>
+    <button class="nav-item" onclick="showPage('receiving', this)">
+      <span class="nav-icon">📬</span> ตรวจรับสินค้า
+    </button>
+    <button class="nav-item" onclick="showPage('claim', this)">
+      <span class="nav-icon">⚠️</span> เคลมสินค้า
+    </button>
+    <div class="nav-section">ข้อมูลหลัก</div>
+    <button class="nav-item" onclick="showPage('suppliers', this)">
+      <span class="nav-icon">🏭</span> ฐานข้อมูลซัพพลายเออร์
+    </button>
+    <button class="nav-item" onclick="showPage('email', this)">
+      <span class="nav-icon">📧</span> ส่งอีเมลซัพพลายเออร์
+    </button>
+  </div>
+  <div class="sidebar-footer">v1.0.0 &nbsp;·&nbsp; Prototype 2025</div>
+</nav>
+
+<!-- Topbar -->
+<header class="topbar" id="topbar">
+  <div style="display:flex;align-items:center;gap:12px">
+    <button class="hamburger" id="hamburger" onclick="toggleSidebar()">☰</button>
+    <div>
+      <div class="topbar-title" id="topbar-title">แดชบอร์ดภาพรวม</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span class="badge-pill">ฝ่ายจัดซื้อ</span>
+    <div class="user-avatar">สม</div>
+  </div>
+</header>
+
+<!-- Main Content -->
+<main class="main" id="main">
+
+<!-- ==================== DASHBOARD ==================== -->
+<section class="page active" id="page-dashboard">
+  <div class="signature-bar"></div>
+  <div class="section-header">
+    <div>
+      <div class="section-title">แดชบอร์ดภาพรวม</div>
+      <div class="section-sub">บริษัท โชนัน ยูนิเทค (ประเทศไทย) จำกัด — หน่วยงานจัดซื้อ</div>
+    </div>
+    <div class="flex gap-2 flex-wrap">
+      <select class="form-control" style="width:auto">
+        <option>ปี 2025</option><option>ปี 2024</option>
+      </select>
+      <select class="form-control" style="width:auto">
+        <option>ทุกเดือน</option>
+        <option>มกราคม</option><option>กุมภาพันธ์</option><option>มีนาคม</option>
+        <option>เมษายน</option><option>พฤษภาคม</option><option>มิถุนายน</option>
+        <option>กรกฎาคม</option><option>สิงหาคม</option><option>กันยายน</option>
+        <option>ตุลาคม</option><option>พฤศจิกายน</option><option>ธันวาคม</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid">
+    <div class="kpi-card kpi-accent">
+      <div class="kpi-label">ยอดสั่งซื้อรวม (บาท)</div>
+      <div class="kpi-value">฿12.4M</div>
+      <div class="kpi-sub">▲ 8.2% จากเดือนที่แล้ว</div>
+    </div>
+    <div class="kpi-card kpi-success">
+      <div class="kpi-label">จำนวนใบ PO ทั้งหมด</div>
+      <div class="kpi-value">148</div>
+      <div class="kpi-sub">เดือนนี้ 23 ใบ</div>
+    </div>
+    <div class="kpi-card kpi-warning">
+      <div class="kpi-label">ต้นทุนที่ประหยัดได้ (Cost Down)</div>
+      <div class="kpi-value">฿840K</div>
+      <div class="kpi-sub">6.8% จากราคาเดิม</div>
+    </div>
+    <div class="kpi-card" style="border-left:4px solid #7c3aed">
+      <div class="kpi-label">เครดิตเทอมเฉลี่ย</div>
+      <div class="kpi-value">32 วัน</div>
+      <div class="kpi-sub">ซัพพลายเออร์ 18 ราย</div>
+    </div>
+  </div>
+
+  <!-- Stock Status -->
+  <div class="card">
+    <div class="card-title">📦 สถานะสต็อกสินค้า</div>
+    <div class="stock-bar">
+      <div class="stock-item total">
+        <div class="stock-num" style="color:var(--accent)">324</div>
+        <div class="stock-lbl">สินค้าทั้งหมด</div>
+      </div>
+      <div class="stock-item normal">
+        <div class="stock-num" style="color:var(--success)">198</div>
+        <div class="stock-lbl">คงเหลือปกติ</div>
+      </div>
+      <div class="stock-item reorder">
+        <div class="stock-num" style="color:var(--warning)">61</div>
+        <div class="stock-lbl">รอสั่งซื้อ</div>
+      </div>
+      <div class="stock-item low">
+        <div class="stock-num" style="color:#f97316">45</div>
+        <div class="stock-lbl">ใกล้หมด</div>
+      </div>
+      <div class="stock-item out">
+        <div class="stock-num" style="color:var(--danger)">20</div>
+        <div class="stock-lbl">สินค้าหมด</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Monthly Spend Chart + KPI Table side by side -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title">📈 ยอดจัดซื้อรายเดือน (บาท)</div>
+      <div class="chart-bar-wrap mt-2">
+        <div class="chart-bar-row"><div class="chart-bar-label">ม.ค.</div><div class="chart-bar-outer"><div class="chart-bar-inner" style="width:65%;background:#2563eb">฿1.2M</div></div></div>
+        <div class="chart-bar-row"><div class="chart-bar-label">ก.พ.</div><div class="chart-bar-outer"><div class="chart-bar-inner" style="width:55%;background:#2563eb">฿1.0M</div></div></div>
+        <div class="chart-bar-row"><div class="chart-bar-label">มี.ค.</div><div class="chart-bar-outer"><div class="chart-bar-inner" style="width:80%;background:#2563eb">฿1.5M</div></div></div>
+        <div class="chart-bar-row"><div class="chart-bar-label">เม.ย.</div><div class="chart-bar-outer"><div class="chart-bar-inner" style="width:72%;background:#2563eb">฿1.3M</div></div></div>
+        <div class="chart-bar-row"><div class="chart-bar-label">พ.ค.</div><div class="chart-bar-outer"><div class="chart-bar-inner" style="width:90%;background:#1a4a9e">฿1.7M</div></div></div>
+        <div class="chart-bar-row"><div class="chart-bar-label">มิ.ย.</div><div class="chart-bar-outer"><div class="chart-bar-inner" style="width:75%;background:#2563eb">฿1.4M</div></div></div>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title">🏅 KPI ซัพพลายเออร์</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ซัพพลายเออร์</th><th>คะแนน</th><th>สถานะ</th></tr></thead>
+          <tbody>
+            <tr><td>บริษัท A เทค จำกัด</td><td><div class="score-bar-wrap"><div class="score-bar"><div class="score-fill" style="width:92%;background:var(--success)"></div></div><span style="font-size:12px;font-weight:600;color:var(--success)">92</span></div></td><td><span class="badge badge-success">ดีเยี่ยม</span></td></tr>
+            <tr><td>หจก. บี ซัพพลาย</td><td><div class="score-bar-wrap"><div class="score-bar"><div class="score-fill" style="width:78%;background:var(--accent)"></div></div><span style="font-size:12px;font-weight:600;color:var(--accent)">78</span></div></td><td><span class="badge badge-info">ดี</span></td></tr>
+            <tr><td>บริษัท ซี อินดัส</td><td><div class="score-bar-wrap"><div class="score-bar"><div class="score-fill" style="width:65%;background:var(--warning)"></div></div><span style="font-size:12px;font-weight:600;color:var(--warning)">65</span></div></td><td><span class="badge badge-warning">พอใช้</span></td></tr>
+            <tr><td>บริษัท ดี เมทัล</td><td><div class="score-bar-wrap"><div class="score-bar"><div class="score-fill" style="width:88%;background:var(--success)"></div></div><span style="font-size:12px;font-weight:600;color:var(--success)">88</span></div></td><td><span class="badge badge-success">ดีเยี่ยม</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PR/PO Status -->
+  <div class="card mt-3">
+    <div class="card-title">📋 สรุปสถานะเอกสาร</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">
+      <div style="text-align:center;padding:12px;background:var(--accent-light);border-radius:8px"><div style="font-size:22px;font-weight:700;color:var(--accent)">12</div><div style="font-size:12px;color:#1e40af">PR รออนุมัติ</div></div>
+      <div style="text-align:center;padding:12px;background:var(--warning-bg);border-radius:8px"><div style="font-size:22px;font-weight:700;color:var(--warning)">7</div><div style="font-size:12px;color:#92400e">PO รออนุมัติ</div></div>
+      <div style="text-align:center;padding:12px;background:var(--success-bg);border-radius:8px"><div style="font-size:22px;font-weight:700;color:var(--success)">34</div><div style="font-size:12px;color:#166534">PO อนุมัติแล้ว</div></div>
+      <div style="text-align:center;padding:12px;background:#f3e8ff;border-radius:8px"><div style="font-size:22px;font-weight:700;color:#6b21a8">18</div><div style="font-size:12px;color:#6b21a8">กำลังจัดส่ง</div></div>
+      <div style="text-align:center;padding:12px;background:#f1f5f9;border-radius:8px"><div style="font-size:22px;font-weight:700;color:var(--text-secondary)">89</div><div style="font-size:12px;color:var(--text-secondary)">รับของแล้ว</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== PRICE COMPARE ==================== -->
+<section class="page" id="page-price-compare">
+  <div class="section-header">
+    <div>
+      <div class="section-title">เปรียบเทียบราคาสินค้า</div>
+      <div class="section-sub">เชื่อมโยงกับใบ PR ที่ผ่านการอนุมัติแล้ว</div>
+    </div>
+    <div class="flex gap-2">
+      <button class="btn btn-primary" onclick="showModal('modal-load-pr')">📋 เลือกใบ PR</button>
+      <button class="btn" onclick="exportXLSX('compare-table','เปรียบเทียบราคา')">⬇ ส่งออก .xlsx</button>
+    </div>
+  </div>
+
+  <div class="alert alert-info">💡 เลือกใบ PR ที่อนุมัติแล้วเพื่อดึงรายการสินค้ามาเปรียบเทียบราคา หรือดูตัวอย่างข้อมูลด้านล่าง</div>
+
+  <div class="card">
+    <div class="card-title">📄 ใบ PR ที่เลือก: <span style="color:var(--accent)">PR-2025-0043</span> &nbsp;<span class="badge badge-success">อนุมัติแล้ว</span></div>
+    <div style="font-size:12px;color:var(--text-secondary)">ผู้ขอ: นายสมชาย ผลิตดี &nbsp;|&nbsp; แผนก: ฝ่ายผลิต &nbsp;|&nbsp; วันที่ขอ: 10/06/2025 &nbsp;|&nbsp; 3 รายการ</div>
+  </div>
+
+  <!-- Comparison Table -->
+  <div class="card">
+    <div class="card-title">💹 ตารางเปรียบเทียบราคา — รายการสินค้าจาก PR-2025-0043</div>
+    <div class="table-wrap">
+      <table id="compare-table">
+        <thead>
+          <tr>
+            <th>#</th><th>รายการสินค้า</th><th>PN/Part No.</th><th>จำนวน</th><th>หน่วย</th>
+            <th>ซัพพลายเออร์</th><th>ราคา/หน่วย</th><th>ส่วนลด</th><th>ค่าขนส่ง</th>
+            <th>เครดิต(วัน)</th><th>WHT%</th><th>มัดจำ%</th><th>KPI</th><th>คะแนนรวม</th><th>ลำดับ</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Item 1 -->
+          <tr class="compare-winner">
+            <td rowspan="3">1</td><td rowspan="3">น้ำมันไฮดรอลิก HLP 46</td><td rowspan="3">HYD-46-20L</td><td rowspan="3">10</td><td rowspan="3">ถัง</td>
+            <td><strong style="color:var(--success)">🏆 บริษัท A เทค จำกัด</strong></td><td>฿850</td><td>5%</td><td>ฟรี</td><td>45</td><td>3%</td><td>0%</td>
+            <td><span class="badge badge-success">92</span></td><td><strong style="color:var(--success)">87.4</strong></td><td><span class="badge badge-success">🥇 1</span></td>
+          </tr>
+          <tr>
+            <td>หจก. บี ซัพพลาย</td><td>฿890</td><td>3%</td><td>฿200</td><td>30</td><td>3%</td><td>10%</td>
+            <td><span class="badge badge-info">78</span></td><td>74.1</td><td><span class="badge badge-neutral">🥈 2</span></td>
+          </tr>
+          <tr>
+            <td>บริษัท ซี อินดัส</td><td>฿920</td><td>2%</td><td>฿350</td><td>15</td><td>1%</td><td>20%</td>
+            <td><span class="badge badge-warning">65</span></td><td>61.2</td><td><span class="badge badge-neutral">🥉 3</span></td>
+          </tr>
+          <!-- Item 2 -->
+          <tr class="compare-winner" style="border-top:2px solid var(--border-strong)">
+            <td rowspan="3">2</td><td rowspan="3">ใบมีดกัด End Mill 10mm</td><td rowspan="3">EM-10-HSS</td><td rowspan="3">20</td><td rowspan="3">ชิ้น</td>
+            <td><strong style="color:var(--success)">🏆 บริษัท ดี เมทัล</strong></td><td>฿340</td><td>8%</td><td>ฟรี</td><td>60</td><td>3%</td><td>0%</td>
+            <td><span class="badge badge-success">88</span></td><td><strong style="color:var(--success)">89.2</strong></td><td><span class="badge badge-success">🥇 1</span></td>
+          </tr>
+          <tr>
+            <td>บริษัท A เทค จำกัด</td><td>฿360</td><td>5%</td><td>ฟรี</td><td>45</td><td>3%</td><td>0%</td>
+            <td><span class="badge badge-success">92</span></td><td>83.1</td><td><span class="badge badge-neutral">🥈 2</span></td>
+          </tr>
+          <tr>
+            <td>หจก. บี ซัพพลาย</td><td>฿395</td><td>2%</td><td>฿150</td><td>30</td><td>3%</td><td>5%</td>
+            <td><span class="badge badge-info">78</span></td><td>70.5</td><td><span class="badge badge-neutral">🥉 3</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <hr class="divider">
+    <div class="flex gap-2 flex-wrap">
+      <button class="btn btn-primary" onclick="showNotification('✅ เลือกซัพพลายเออร์ที่ดีที่สุดแล้ว กำลังสร้างใบ PO...')">✅ ยืนยันและสร้างใบ PO</button>
+      <button class="btn" onclick="exportCSV('compare-table','เปรียบเทียบราคา')">⬇ ส่งออก .csv</button>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== PR ==================== -->
+<section class="page" id="page-pr">
+  <div class="section-header">
+    <div><div class="section-title">ใบขอซื้อ (Purchase Request)</div><div class="section-sub">สร้างและจัดการใบขอซื้อ</div></div>
+    <div class="flex gap-2">
+      <button class="btn btn-primary" onclick="showModal('modal-new-pr')">+ สร้างใบ PR ใหม่</button>
+      <button class="btn" onclick="exportXLSX('pr-table','รายการ PR')">⬇ .xlsx</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📋 รายการใบขอซื้อทั้งหมด</div>
+    <div class="table-wrap">
+      <table id="pr-table">
+        <thead>
+          <tr><th>เลข PR</th><th>วันที่</th><th>ผู้จัดทำ</th><th>แผนก</th><th>รายการ</th><th>มูลค่า (บาท)</th><th>หมวดบัญชี</th><th>สถานะ</th><th>จัดการ</th></tr>
+        </thead>
+        <tbody id="pr-tbody">
+          <tr>
+            <td><span style="color:var(--accent);font-weight:600">PR-2025-0043</span></td>
+            <td>10/06/2025</td><td>นายสมชาย ผลิตดี</td>
+            <td><span class="dept-tag dept-production">ฝ่ายผลิต</span></td>
+            <td>3 รายการ</td><td>฿24,500</td>
+            <td><span class="badge badge-info">วัสดุสิ้นเปลือง</span></td>
+            <td><span class="badge badge-success">อนุมัติแล้ว</span></td>
+            <td><button class="btn btn-sm" onclick="showModal('modal-view-pr')">ดู/แก้ไข</button></td>
+          </tr>
+          <tr>
+            <td><span style="color:var(--accent);font-weight:600">PR-2025-0044</span></td>
+            <td>12/06/2025</td><td>นางสาวมาลี ซ่อมดี</td>
+            <td><span class="dept-tag dept-maintenance">ซ่อมบำรุง</span></td>
+            <td>2 รายการ</td><td>฿8,200</td>
+            <td><span class="badge badge-purple">สินทรัพย์</span></td>
+            <td><span class="badge badge-warning">รออนุมัติ</span></td>
+            <td><button class="btn btn-sm" onclick="showModal('modal-view-pr')">ดู/แก้ไข</button></td>
+          </tr>
+          <tr>
+            <td><span style="color:var(--accent);font-weight:600">PR-2025-0045</span></td>
+            <td>13/06/2025</td><td>นายวิชัย ควบคุม</td>
+            <td><span class="dept-tag dept-qa">QA</span></td>
+            <td>5 รายการ</td><td>฿15,750</td>
+            <td><span class="badge badge-info">วัสดุสิ้นเปลือง</span></td>
+            <td><span class="badge badge-neutral">รอยื่น</span></td>
+            <td><button class="btn btn-sm" onclick="showModal('modal-view-pr')">ดู/แก้ไข</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== PO ==================== -->
+<section class="page" id="page-po">
+  <div class="section-header">
+    <div><div class="section-title">ใบสั่งซื้อ (Purchase Order)</div><div class="section-sub">ระบบ Smart Grouping &amp; Auto-split ตามหมวดบัญชี</div></div>
+    <div class="flex gap-2">
+      <button class="btn btn-primary" onclick="showModal('modal-new-po')">+ สร้าง PO ใหม่</button>
+      <button class="btn" onclick="exportXLSX('po-table','รายการ PO')">⬇ .xlsx</button>
+    </div>
+  </div>
+
+  <div class="alert alert-info">🤖 <strong>Smart Grouping:</strong> ระบบจัดกลุ่มซัพพลายเออร์เดียวกันเป็น PO เดียวอัตโนมัติ และแยกใบตามหมวดบัญชี (สินทรัพย์/วัสดุสิ้นเปลือง)</div>
+
+  <div class="card">
+    <div class="card-title">📦 รายการใบสั่งซื้อทั้งหมด</div>
+    <div class="table-wrap">
+      <table id="po-table">
+        <thead>
+          <tr><th>เลข PO</th><th>วันที่</th><th>ผู้ทำ PO</th><th>ซัพพลายเออร์</th><th>PR อ้างอิง</th><th>หมวดบัญชี</th><th>มูลค่า</th><th>สถานะ</th><th>จัดการ</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span style="color:var(--accent);font-weight:600">PO-2025-0082</span></td>
+            <td>14/06/2025</td><td>นางสาวจีรา ซื้อดี</td>
+            <td>บริษัท A เทค จำกัด</td>
+            <td><span class="badge badge-neutral">PR-0041, PR-0043</span></td>
+            <td><span class="badge badge-info">วัสดุสิ้นเปลือง</span></td>
+            <td>฿38,400</td>
+            <td><span class="badge badge-success">อนุมัติแล้ว</span></td>
+            <td><button class="btn btn-sm" onclick="showModal('modal-view-po')">ดู/แก้ไข</button></td>
+          </tr>
+          <tr>
+            <td><span style="color:var(--accent);font-weight:600">PO-2025-0083</span></td>
+            <td>14/06/2025</td><td>นางสาวจีรา ซื้อดี</td>
+            <td>บริษัท A เทค จำกัด</td>
+            <td><span class="badge badge-neutral">PR-0042</span></td>
+            <td><span class="badge badge-purple">สินทรัพย์</span></td>
+            <td>฿95,000</td>
+            <td><span class="badge badge-warning">รออนุมัติ ผจก.</span></td>
+            <td><button class="btn btn-sm" onclick="showModal('modal-view-po')">ดู/แก้ไข</button></td>
+          </tr>
+          <tr>
+            <td><span style="color:var(--accent);font-weight:600">PO-2025-0084</span></td>
+            <td>15/06/2025</td><td>นางสาวจีรา ซื้อดี</td>
+            <td>บริษัท ดี เมทัล</td>
+            <td><span class="badge badge-neutral">PR-0043, PR-0044</span></td>
+            <td><span class="badge badge-info">วัสดุสิ้นเปลือง</span></td>
+            <td>฿28,600</td>
+            <td><span class="badge badge-neutral">รอส่งอีเมล</span></td>
+            <td><button class="btn btn-sm" onclick="showModal('modal-view-po')">ดู/แก้ไข</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== TRACKING ==================== -->
+<section class="page" id="page-tracking">
+  <div class="section-header">
+    <div><div class="section-title">ติดตามสถานะสินค้า</div><div class="section-sub">ติดตามแยกตาม PR ของพนักงาน</div></div>
+    <div class="flex gap-2">
+      <select class="form-control" style="width:auto" onchange="filterTracking(this.value)">
+        <option value="all">ทุกพนักงาน</option>
+        <option value="somchai">สมชาย ผลิตดี</option>
+        <option value="malee">มาลี ซ่อมดี</option>
+        <option value="wichai">วิชัย ควบคุม</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Item 1 -->
+  <div class="card" id="track-somchai">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px">
+      <div>
+        <div class="card-title">PR-2025-0043 &nbsp;<span class="dept-tag dept-production">ฝ่ายผลิต</span></div>
+        <div class="text-muted">นายสมชาย ผลิตดี &nbsp;|&nbsp; PO: PO-2025-0082 &nbsp;|&nbsp; ซัพพลายเออร์: บริษัท A เทค จำกัด</div>
+      </div>
+      <span class="badge badge-purple">กำลังจัดส่ง</span>
+    </div>
+    <div class="pipeline mt-2">
+      <div class="pipeline-step"><div class="pipeline-dot done">✓</div><div class="pipeline-label">อนุมัติ PO</div></div>
+      <div class="pipeline-line done"></div>
+      <div class="pipeline-step"><div class="pipeline-dot done">✓</div><div class="pipeline-label">ส่งอีเมล</div></div>
+      <div class="pipeline-line done"></div>
+      <div class="pipeline-step"><div class="pipeline-dot active">🚚</div><div class="pipeline-label">กำลังจัดส่ง</div></div>
+      <div class="pipeline-line"></div>
+      <div class="pipeline-step"><div class="pipeline-dot pending">4</div><div class="pipeline-label">รับของแล้ว</div></div>
+    </div>
+    <div class="table-wrap mt-2">
+      <table>
+        <thead><tr><th>สินค้า</th><th>จำนวน</th><th>กำหนดส่ง</th><th>สถานะ</th></tr></thead>
+        <tbody>
+          <tr><td>น้ำมันไฮดรอลิก HLP 46</td><td>10 ถัง</td><td>20/06/2025</td><td><span class="badge badge-purple">จัดส่งแล้ว</span></td></tr>
+          <tr><td>ใบมีดกัด End Mill 10mm</td><td>20 ชิ้น</td><td>20/06/2025</td><td><span class="badge badge-purple">จัดส่งแล้ว</span></td></tr>
+          <tr><td>ถุงมือนิรภัย</td><td>100 คู่</td><td>20/06/2025</td><td><span class="badge badge-warning">รอจัดส่ง</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card" id="track-malee">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px">
+      <div>
+        <div class="card-title">PR-2025-0044 &nbsp;<span class="dept-tag dept-maintenance">ซ่อมบำรุง</span></div>
+        <div class="text-muted">นางสาวมาลี ซ่อมดี &nbsp;|&nbsp; PO: ยังไม่มี (รออนุมัติ)</div>
+      </div>
+      <span class="badge badge-warning">รออนุมัติ PR</span>
+    </div>
+    <div class="pipeline mt-2">
+      <div class="pipeline-step"><div class="pipeline-dot active">1</div><div class="pipeline-label">รออนุมัติ PR</div></div>
+      <div class="pipeline-line"></div>
+      <div class="pipeline-step"><div class="pipeline-dot pending">2</div><div class="pipeline-label">อนุมัติ PO</div></div>
+      <div class="pipeline-line"></div>
+      <div class="pipeline-step"><div class="pipeline-dot pending">3</div><div class="pipeline-label">กำลังจัดส่ง</div></div>
+      <div class="pipeline-line"></div>
+      <div class="pipeline-step"><div class="pipeline-dot pending">4</div><div class="pipeline-label">รับของแล้ว</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== RECEIVING ==================== -->
+<section class="page" id="page-receiving">
+  <div class="section-header">
+    <div><div class="section-title">ตรวจรับสินค้า (ไร้กระดาษ)</div><div class="section-sub">Digital Sorting View — แยกตามแผนกอัตโนมัติ</div></div>
+  </div>
+
+  <div class="alert alert-warning">📦 PO-2025-0082 กำลังรับสินค้า — บริษัท A เทค จำกัด &nbsp;|&nbsp; วันที่รับ: 20/06/2025</div>
+
+  <div class="card">
+    <div class="card-title">🗂 คัดแยกสินค้าตามแผนก (Color-coded)</div>
+    <div style="font-size:12px;color:var(--text-secondary);margin-bottom:12px">ระบบแสดงสินค้าแยกแผนกให้อัตโนมัติ — กดรับเพื่อยืนยัน Digital Sign-off</div>
+
+    <!-- Dept 1: Production -->
+    <div style="border-left:4px solid #2563eb;padding:12px 16px;background:#eff6ff;border-radius:0 8px 8px 0;margin-bottom:12px">
+      <div style="font-weight:600;color:#1d4ed8;margin-bottom:8px">🏭 ฝ่ายผลิต — นายสมชาย ผลิตดี (PR-2025-0043)</div>
+      <table style="min-width:400px;width:100%">
+        <thead><tr><th>สินค้า</th><th>จำนวน</th><th>ตรวจสภาพ</th><th>รับของ</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>น้ำมันไฮดรอลิก HLP 46</td><td>10 ถัง</td>
+            <td><select class="form-control" style="width:auto"><option>ปกติ</option><option>ชำรุด</option></select></td>
+            <td><button class="btn btn-success btn-sm" onclick="confirmReceive(this,'somchai-1')">✓ รับ</button></td>
+          </tr>
+          <tr>
+            <td>ใบมีดกัด End Mill 10mm</td><td>20 ชิ้น</td>
+            <td><select class="form-control" style="width:auto"><option>ปกติ</option><option>ชำรุด</option></select></td>
+            <td><button class="btn btn-success btn-sm" onclick="confirmReceive(this,'somchai-2')">✓ รับ</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Dept 2: QA -->
+    <div style="border-left:4px solid #d97706;padding:12px 16px;background:#fffbeb;border-radius:0 8px 8px 0;margin-bottom:12px">
+      <div style="font-weight:600;color:#92400e;margin-bottom:8px">🔬 QA — นายวิชัย ควบคุม (PR-2025-0045)</div>
+      <table style="min-width:400px;width:100%">
+        <thead><tr><th>สินค้า</th><th>จำนวน</th><th>ตรวจสภาพ</th><th>รับของ</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>ถุงมือนิรภัย</td><td>100 คู่</td>
+            <td><select class="form-control" style="width:auto"><option>ปกติ</option><option>ชำรุด</option></select></td>
+            <td><button class="btn btn-success btn-sm" onclick="confirmReceive(this,'qa-1')">✓ รับ</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <button class="btn btn-primary" onclick="showNotification('✅ รับสินค้าครบแล้ว! ส่งอีเมลแจ้งพนักงานทุกแผนกเรียบร้อย 📧')">✅ ยืนยันรับทั้งหมด &amp; แจ้งเตือนอัตโนมัติ</button>
+  </div>
+</section>
+
+<!-- ==================== CLAIM ==================== -->
+<section class="page" id="page-claim">
+  <div class="section-header">
+    <div><div class="section-title">เคลมสินค้าเสียหาย</div><div class="section-sub">บันทึกและส่งอีเมลแจ้งซัพพลายเออร์อัตโนมัติ</div></div>
+    <button class="btn btn-primary" onclick="showModal('modal-new-claim')">+ บันทึกเคลมใหม่</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">⚠️ รายการเคลมสินค้า</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>เลขเคลม</th><th>PO อ้างอิง</th><th>สินค้า</th><th>ซัพพลายเออร์</th><th>ปัญหา</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><span style="color:var(--danger);font-weight:600">CLM-2025-001</span></td>
+            <td>PO-2025-0079</td><td>ลูกปืน 6205</td><td>หจก. บี ซัพพลาย</td>
+            <td>ชำรุด 3 ชิ้น</td>
+            <td><span class="badge badge-warning">รอซัพพลายเออร์ตอบ</span></td>
+            <td><button class="btn btn-sm" onclick="showModal('modal-view-claim')">ดู/แก้ไข</button></td>
+          </tr>
+          <tr>
+            <td><span style="color:var(--danger);font-weight:600">CLM-2025-002</span></td>
+            <td>PO-2025-0081</td><td>สายพาน V-Belt</td><td>บริษัท ซี อินดัส</td>
+            <td>ขนาดผิด</td>
+            <td><span class="badge badge-success">แก้ไขแล้ว</span></td>
+            <td><button class="btn btn-sm" onclick="showModal('modal-view-claim')">ดู/แก้ไข</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SUPPLIERS ==================== -->
+<section class="page" id="page-suppliers">
+  <div class="section-header">
+    <div><div class="section-title">ฐานข้อมูลซัพพลายเออร์</div><div class="section-sub">นำเข้า/ส่งออก และจัดการข้อมูลคู่ค้า</div></div>
+    <div class="flex gap-2 flex-wrap">
+      <button class="btn" onclick="showModal('modal-import')">⬆ นำเข้า .xlsx</button>
+      <button class="btn" onclick="exportXLSX('supplier-table','ซัพพลายเออร์')">⬇ ส่งออก .xlsx</button>
+      <button class="btn" onclick="exportCSV('supplier-table','ซัพพลายเออร์')">⬇ .csv</button>
+      <button class="btn btn-primary" onclick="showModal('modal-new-supplier')">+ เพิ่มคู่ค้า</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="table-wrap">
+      <table id="supplier-table">
+        <thead>
+          <tr><th>#</th><th>รหัสคู่ค้า</th><th>ชื่อบริษัท</th><th>ประเภท</th><th>เบอร์โทร</th><th>อีเมล</th><th>เครดิต(วัน)</th><th>WHT%</th><th>KPI</th><th>สถานะ</th><th>จัดการ</th></tr>
+        </thead>
+        <tbody id="supplier-tbody">
+          <tr>
+            <td>1</td><td>SUP-001</td><td>บริษัท A เทค จำกัด</td>
+            <td><span class="badge badge-info">อะไหล่</span></td>
+            <td>02-xxx-1234</td><td>atech@email.com</td><td>45</td><td>3%</td>
+            <td><span class="badge badge-success">92</span></td>
+            <td><span class="badge badge-success">ใช้งาน</span></td>
+            <td><button class="btn btn-sm" onclick="showModal('modal-edit-supplier','SUP-001')">แก้ไข</button> <button class="btn btn-sm btn-danger" onclick="showNotification('ลบข้อมูลคู่ค้า SUP-001 เรียบร้อย')">ลบ</button></td>
+          </tr>
+          <tr>
+            <td>2</td><td>SUP-002</td><td>หจก. บี ซัพพลาย</td>
+            <td><span class="badge badge-neutral">วัสดุ</span></td>
+            <td>038-xxx-5678</td><td>bsupply@email.com</td><td>30</td><td>3%</td>
+            <td><span class="badge badge-info">78</span></td>
+            <td><span class="badge badge-success">ใช้งาน</span></td>
+            <td><button class="btn btn-sm" onclick="showModal('modal-edit-supplier','SUP-002')">แก้ไข</button> <button class="btn btn-sm btn-danger" onclick="showNotification('ลบข้อมูลคู่ค้า SUP-002 เรียบร้อย')">ลบ</button></td>
+          </tr>
+          <tr>
+            <td>3</td><td>SUP-003</td><td>บริษัท ซี อินดัส</td>
+            <td><span class="badge badge-warning">สารเคมี</span></td>
+            <td>035-xxx-9012</td><td>cind@email.com</td><td>15</td><td>1%</td>
+            <td><span class="badge badge-warning">65</span></td>
+            <td><span class="badge badge-success">ใช้งาน</span></td>
+            <td><button class="btn btn-sm" onclick="showModal('modal-edit-supplier','SUP-003')">แก้ไข</button> <button class="btn btn-sm btn-danger" onclick="showNotification('ลบข้อมูลคู่ค้า SUP-003 เรียบร้อย')">ลบ</button></td>
+          </tr>
+          <tr>
+            <td>4</td><td>SUP-004</td><td>บริษัท ดี เมทัล</td>
+            <td><span class="badge badge-info">โลหะ</span></td>
+            <td>044-xxx-3456</td><td>dmetal@email.com</td><td>60</td><td>3%</td>
+            <td><span class="badge badge-success">88</span></td>
+            <td><span class="badge badge-success">ใช้งาน</span></td>
+            <td><button class="btn btn-sm" onclick="showModal('modal-edit-supplier','SUP-004')">แก้ไข</button> <button class="btn btn-sm btn-danger" onclick="showNotification('ลบข้อมูลคู่ค้า SUP-004 เรียบร้อย')">ลบ</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== EMAIL ==================== -->
+<section class="page" id="page-email">
+  <div class="section-header">
+    <div><div class="section-title">ระบบส่งอีเมลซัพพลายเออร์</div><div class="section-sub">ส่งอัตโนมัติเมื่อ PO อนุมัติครบ</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📧 ประวัติการส่งอีเมล</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>วันที่/เวลา</th><th>PO</th><th>ซัพพลายเออร์</th><th>อีเมลปลายทาง</th><th>เรื่อง</th><th>ไฟล์แนบ</th><th>สถานะ</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>14/06/2025 14:32</td><td>PO-2025-0082</td><td>บริษัท A เทค จำกัด</td>
+            <td>atech@email.com</td><td>ใบสั่งซื้อ PO-2025-0082</td>
+            <td>📎 PO-2025-0082.pdf</td>
+            <td><span class="badge badge-success">ส่งสำเร็จ</span></td>
+          </tr>
+          <tr>
+            <td>13/06/2025 10:15</td><td>PO-2025-0081</td><td>บริษัท ซี อินดัส</td>
+            <td>cind@email.com</td><td>ใบสั่งซื้อ PO-2025-0081</td>
+            <td>📎 PO-2025-0081.pdf</td>
+            <td><span class="badge badge-success">ส่งสำเร็จ</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">✉️ ส่งอีเมลด้วยตนเอง</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <div class="form-label">เลือก PO</div>
+        <select class="form-control"><option>PO-2025-0084 (รอส่งอีเมล)</option></select>
+      </div>
+      <div class="form-group">
+        <div class="form-label">ซัพพลายเออร์</div>
+        <input class="form-control" value="บริษัท ดี เมทัล" readonly>
+      </div>
+      <div class="form-group">
+        <div class="form-label">อีเมลปลายทาง</div>
+        <input class="form-control" value="dmetal@email.com">
+      </div>
+      <div class="form-group">
+        <div class="form-label">เรื่อง</div>
+        <input class="form-control" value="ใบสั่งซื้อ PO-2025-0084 — Shonan Unitech (Thailand)">
+      </div>
+    </div>
+    <div class="form-group mt-2">
+      <div class="form-label">เนื้อหาอีเมล</div>
+      <textarea class="form-control" rows="5">เรียน บริษัท ดี เมทัล
+โปรดดำเนินการจัดส่งสินค้าตามรายการใบสั่งซื้อ PO-2025-0084 ที่แนบมา
+กำหนดส่ง: 25/06/2025
+ขอแสดงความนับถือ
+ฝ่ายจัดซื้อ บริษัท โชนัน ยูนิเทค (ประเทศไทย) จำกัด</textarea>
+    </div>
+    <div class="flex gap-2 mt-2">
+      <button class="btn btn-primary" onclick="showNotification('📧 ส่งอีเมลถึง dmetal@email.com สำเร็จ! แนบ PO-2025-0084.pdf เรียบร้อย')">📤 ส่งอีเมล (จำลอง)</button>
+      <button class="btn">ดูตัวอย่าง</button>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ==================== MODALS ==================== -->
+
+<!-- Modal: Load PR -->
+<div class="modal-bg" id="modal-load-pr">
+  <div class="modal">
+    <div class="modal-header"><h3>เลือกใบ PR สำหรับเปรียบเทียบราคา</h3><button class="close-btn" onclick="closeModal('modal-load-pr')">✕</button></div>
+    <div class="modal-body">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>เลข PR</th><th>วันที่</th><th>ผู้ขอ</th><th>แผนก</th><th>รายการ</th><th>สถานะ</th><th>เลือก</th></tr></thead>
+          <tbody>
+            <tr><td>PR-2025-0043</td><td>10/06/2025</td><td>สมชาย ผลิตดี</td><td>ฝ่ายผลิต</td><td>3 รายการ</td><td><span class="badge badge-success">อนุมัติแล้ว</span></td><td><button class="btn btn-primary btn-sm" onclick="closeModal('modal-load-pr');showNotification('✅ โหลด PR-2025-0043 สำเร็จ!')">เลือก</button></td></tr>
+            <tr><td>PR-2025-0045</td><td>13/06/2025</td><td>วิชัย ควบคุม</td><td>QA</td><td>5 รายการ</td><td><span class="badge badge-success">อนุมัติแล้ว</span></td><td><button class="btn btn-primary btn-sm" onclick="closeModal('modal-load-pr');showNotification('✅ โหลด PR-2025-0045 สำเร็จ!')">เลือก</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn" onclick="closeModal('modal-load-pr')">ปิด</button></div>
+  </div>
+</div>
+
+<!-- Modal: New PR -->
+<div class="modal-bg" id="modal-new-pr">
+  <div class="modal" style="max-width:720px">
+    <div class="modal-header"><h3>สร้างใบขอซื้อใหม่ (PR)</h3><button class="close-btn" onclick="closeModal('modal-new-pr')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><div class="form-label">ชื่อผู้จัดทำ PR *</div><input class="form-control" placeholder="ชื่อ-นามสกุล"></div>
+        <div class="form-group"><div class="form-label">แผนก *</div><select class="form-control"><option>ฝ่ายผลิต</option><option>ซ่อมบำรุง</option><option>QA</option><option>คลังสินค้า</option></select></div>
+        <div class="form-group"><div class="form-label">วันที่ต้องการ</div><input type="date" class="form-control"></div>
+        <div class="form-group"><div class="form-label">หมวดบัญชี</div><select class="form-control"><option>วัสดุสิ้นเปลือง (Consumables)</option><option>สินทรัพย์ (Asset)</option></select></div>
+      </div>
+      <div class="form-group mt-2"><div class="form-label">หมายเหตุ/วัตถุประสงค์</div><textarea class="form-control" rows="2" placeholder="ระบุเหตุผลการขอซื้อ"></textarea></div>
+      <hr class="divider">
+      <div style="font-weight:600;font-size:13px;margin-bottom:10px">รายการสินค้า</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>รายการสินค้า</th><th>Part No.</th><th>จำนวน</th><th>หน่วย</th><th>ราคาประมาณ</th><th>ลบ</th></tr></thead>
+          <tbody id="pr-items">
+            <tr><td><input class="form-control" placeholder="ชื่อสินค้า"></td><td><input class="form-control" placeholder="Part No."></td><td><input type="number" class="form-control" value="1"></td><td><select class="form-control"><option>ชิ้น</option><option>ถัง</option><option>ม้วน</option><option>กล่อง</option><option>คู่</option></select></td><td><input type="number" class="form-control" placeholder="฿0"></td><td><button class="btn btn-sm btn-danger">✕</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <button class="btn mt-2" onclick="addPRItem()">+ เพิ่มรายการ</button>
+      <hr class="divider">
+      <div style="font-weight:600;font-size:13px;margin-bottom:8px">สายอนุมัติ</div>
+      <div class="approval-chain">
+        <div class="approval-node"><div class="approval-box">ผู้จัดทำ<br><span style="color:var(--accent);font-size:11px">ป้อนข้อมูล</span></div></div>
+        <div class="approval-arrow">→</div>
+        <div class="approval-node"><div class="approval-box">หัวหน้าแผนก<br><span style="color:var(--warning);font-size:11px">รออนุมัติ</span></div></div>
+        <div class="approval-arrow">→</div>
+        <div class="approval-node"><div class="approval-box">ผู้จัดการ<br><span style="color:var(--text-muted);font-size:11px">รอ</span></div></div>
+        <div class="approval-arrow">→</div>
+        <div class="approval-node"><div class="approval-box">ฝ่ายจัดซื้อ<br><span style="color:var(--text-muted);font-size:11px">รอ</span></div></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-new-pr')">ยกเลิก</button>
+      <button class="btn" onclick="showNotification('🖨 เปิดหน้าต่างพิมพ์ PDF...');window.print()">🖨 พิมพ์ PDF</button>
+      <button class="btn btn-primary" onclick="closeModal('modal-new-pr');showNotification('✅ บันทึกใบ PR สำเร็จ! ส่งขออนุมัติแล้ว')">บันทึกและส่งอนุมัติ</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: View PR -->
+<div class="modal-bg" id="modal-view-pr">
+  <div class="modal" style="max-width:700px">
+    <div class="modal-header"><h3>ใบขอซื้อ PR-2025-0043</h3><button class="close-btn" onclick="closeModal('modal-view-pr')">✕</button></div>
+    <div class="modal-body">
+      <div class="alert alert-success">✅ อนุมัติแล้ว — หัวหน้าฝ่ายผลิต อนุมัติเมื่อ 11/06/2025 09:30</div>
+      <div class="form-grid">
+        <div class="form-group"><div class="form-label">ผู้จัดทำ</div><input class="form-control" value="นายสมชาย ผลิตดี"></div>
+        <div class="form-group"><div class="form-label">แผนก</div><input class="form-control" value="ฝ่ายผลิต"></div>
+        <div class="form-group"><div class="form-label">วันที่จัดทำ</div><input class="form-control" value="10/06/2025"></div>
+        <div class="form-group"><div class="form-label">หมวดบัญชี</div><input class="form-control" value="วัสดุสิ้นเปลือง"></div>
+      </div>
+      <div class="table-wrap mt-2">
+        <table>
+          <thead><tr><th>สินค้า</th><th>Part No.</th><th>จำนวน</th><th>หน่วย</th><th>ราคาประมาณ</th></tr></thead>
+          <tbody>
+            <tr><td>น้ำมันไฮดรอลิก HLP 46</td><td>HYD-46-20L</td><td>10</td><td>ถัง</td><td>฿9,000</td></tr>
+            <tr><td>ใบมีดกัด End Mill 10mm</td><td>EM-10-HSS</td><td>20</td><td>ชิ้น</td><td>฿7,000</td></tr>
+            <tr><td>ถุงมือนิรภัย</td><td>GLOVE-L</td><td>100</td><td>คู่</td><td>฿8,500</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-view-pr')">ปิด</button>
+      <button class="btn" onclick="showNotification('🖨 เปิดพิมพ์ PDF...')">🖨 PDF</button>
+      <button class="btn btn-primary" onclick="closeModal('modal-view-pr');showNotification('✅ บันทึกการแก้ไขแล้ว')">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: New PO -->
+<div class="modal-bg" id="modal-new-po">
+  <div class="modal" style="max-width:720px">
+    <div class="modal-header"><h3>สร้างใบสั่งซื้อ (PO) — Smart Grouping</h3><button class="close-btn" onclick="closeModal('modal-new-po')">✕</button></div>
+    <div class="modal-body">
+      <div class="alert alert-info">🤖 ระบบตรวจสอบแล้ว: รวมรายการจาก PR-0041 และ PR-0043 (ซัพพลายเออร์เดียวกัน) เป็น PO ใบเดียว และแยกหมวดบัญชีอัตโนมัติ</div>
+      <div class="form-grid">
+        <div class="form-group"><div class="form-label">ผู้ทำ PO *</div><input class="form-control" value="นางสาวจีรา ซื้อดี"></div>
+        <div class="form-group"><div class="form-label">ซัพพลายเออร์</div><select class="form-control"><option>บริษัท A เทค จำกัด</option><option>บริษัท ดี เมทัล</option></select></div>
+        <div class="form-group"><div class="form-label">วันที่สั่งซื้อ</div><input type="date" class="form-control"></div>
+        <div class="form-group"><div class="form-label">กำหนดส่ง</div><input type="date" class="form-control"></div>
+        <div class="form-group"><div class="form-label">เครดิตเทอม (วัน)</div><input type="number" class="form-control" value="45"></div>
+        <div class="form-group"><div class="form-label">หมวดบัญชี</div><input class="form-control" value="วัสดุสิ้นเปลือง" readonly></div>
+      </div>
+      <hr class="divider">
+      <div style="font-weight:600;font-size:13px;margin-bottom:8px">รายการสินค้า (พร้อมข้อมูลผู้ขอ)</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>สินค้า</th><th>จำนวน</th><th>ราคา/หน่วย</th><th>PR อ้างอิง</th><th>ผู้ขอ</th><th>แผนก</th></tr></thead>
+          <tbody>
+            <tr class="dept-row-blue"><td>น้ำมันไฮดรอลิก HLP 46</td><td>10 ถัง</td><td>฿850</td><td>PR-0043</td><td>สมชาย ผลิตดี</td><td><span class="dept-tag dept-production">ผลิต</span></td></tr>
+            <tr class="dept-row-blue"><td>ใบมีดกัด End Mill 10mm</td><td>20 ชิ้น</td><td>฿340</td><td>PR-0043</td><td>สมชาย ผลิตดี</td><td><span class="dept-tag dept-production">ผลิต</span></td></tr>
+            <tr class="dept-row-orange"><td>ผ้าเช็ดอุตสาหกรรม</td><td>50 ม้วน</td><td>฿45</td><td>PR-0041</td><td>มาลี ซ่อมดี</td><td><span class="dept-tag dept-maintenance">ซ่อม</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <hr class="divider">
+      <div style="font-weight:600;font-size:13px;margin-bottom:8px">สายอนุมัติ PO</div>
+      <div class="approval-chain">
+        <div class="approval-node"><div class="approval-box">หัวหน้าจัดซื้อ<br><button class="btn btn-success btn-sm mt-2" onclick="showNotification('✅ หัวหน้าจัดซื้ออนุมัติแล้ว')">อนุมัติ</button></div></div>
+        <div class="approval-arrow">→</div>
+        <div class="approval-node"><div class="approval-box">ผู้จัดการ<br><button class="btn btn-success btn-sm mt-2" onclick="showNotification('✅ ผู้จัดการอนุมัติแล้ว')">อนุมัติ</button></div></div>
+        <div class="approval-arrow">→</div>
+        <div class="approval-node"><div class="approval-box">ผู้อำนวยการ<br><button class="btn btn-success btn-sm mt-2" onclick="showNotification('✅ ผอ.อนุมัติ! ส่งอีเมลซัพพลายเออร์แล้ว 📧')">อนุมัติ</button></div></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-new-po')">ยกเลิก</button>
+      <button class="btn" onclick="showNotification('🖨 เปิดพิมพ์ PO PDF...')">🖨 PDF</button>
+      <button class="btn btn-primary" onclick="closeModal('modal-new-po');showNotification('✅ สร้าง PO สำเร็จ! Smart Grouping เสร็จสมบูรณ์')">บันทึก PO</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: View PO -->
+<div class="modal-bg" id="modal-view-po">
+  <div class="modal" style="max-width:720px">
+    <div class="modal-header"><h3>ใบสั่งซื้อ PO-2025-0082</h3><button class="close-btn" onclick="closeModal('modal-view-po')">✕</button></div>
+    <div class="modal-body">
+      <div class="alert alert-success">✅ อนุมัติครบแล้ว — ส่งอีเมลถึง atech@email.com เรียบร้อย</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div><div class="form-label">ผู้ทำ PO</div><div style="font-weight:600">นางสาวจีรา ซื้อดี</div></div>
+        <div><div class="form-label">ซัพพลายเออร์</div><div style="font-weight:600">บริษัท A เทค จำกัด</div></div>
+        <div><div class="form-label">มูลค่ารวม</div><div style="font-weight:700;color:var(--accent)">฿38,400</div></div>
+        <div><div class="form-label">เครดิตเทอม</div><div>45 วัน</div></div>
+      </div>
+      <div class="table-wrap mt-2">
+        <table>
+          <thead><tr><th>สินค้า</th><th>จำนวน</th><th>ราคา/หน่วย</th><th>รวม</th><th>PR อ้างอิง</th><th>ผู้ขอ</th></tr></thead>
+          <tbody>
+            <tr><td>น้ำมันไฮดรอลิก HLP 46</td><td>10 ถัง</td><td>฿850</td><td>฿8,500</td><td>PR-0043</td><td>สมชาย ผลิตดี</td></tr>
+            <tr><td>ใบมีดกัด End Mill 10mm</td><td>20 ชิ้น</td><td>฿340</td><td>฿6,800</td><td>PR-0043</td><td>สมชาย ผลิตดี</td></tr>
+            <tr><td>ผ้าเช็ดอุตสาหกรรม</td><td>50 ม้วน</td><td>฿45</td><td>฿2,250</td><td>PR-0041</td><td>มาลี ซ่อมดี</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-view-po')">ปิด</button>
+      <button class="btn" onclick="showNotification('🖨 เปิดพิมพ์ PO PDF...')">🖨 PDF</button>
+      <button class="btn btn-primary" onclick="closeModal('modal-view-po');showNotification('✅ บันทึกการแก้ไขแล้ว')">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: New Supplier -->
+<div class="modal-bg" id="modal-new-supplier">
+  <div class="modal">
+    <div class="modal-header"><h3>เพิ่มคู่ค้าใหม่</h3><button class="close-btn" onclick="closeModal('modal-new-supplier')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><div class="form-label">ชื่อบริษัท *</div><input class="form-control" placeholder="ชื่อบริษัท/ห้างหุ้นส่วน"></div>
+        <div class="form-group"><div class="form-label">ประเภทสินค้า</div><select class="form-control"><option>อะไหล่</option><option>วัสดุ</option><option>สารเคมี</option><option>โลหะ</option></select></div>
+        <div class="form-group"><div class="form-label">เบอร์โทรศัพท์</div><input class="form-control" placeholder="0X-XXX-XXXX"></div>
+        <div class="form-group"><div class="form-label">อีเมล</div><input class="form-control" type="email" placeholder="email@company.com"></div>
+        <div class="form-group"><div class="form-label">เลขประจำตัวผู้เสียภาษี</div><input class="form-control" placeholder="XXXXXXXXXXXXX"></div>
+        <div class="form-group"><div class="form-label">เครดิตเทอม (วัน)</div><input type="number" class="form-control" placeholder="30"></div>
+        <div class="form-group"><div class="form-label">ภาษีหัก ณ ที่จ่าย (WHT%)</div><select class="form-control"><option>3%</option><option>1%</option><option>5%</option></select></div>
+        <div class="form-group"><div class="form-label">สถานะ</div><select class="form-control"><option>ใช้งาน</option><option>ระงับ</option></select></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-new-supplier')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="addSupplier()">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Edit Supplier -->
+<div class="modal-bg" id="modal-edit-supplier">
+  <div class="modal">
+    <div class="modal-header"><h3>แก้ไขข้อมูลคู่ค้า</h3><button class="close-btn" onclick="closeModal('modal-edit-supplier')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><div class="form-label">ชื่อบริษัท *</div><input class="form-control" id="edit-name" value="บริษัท A เทค จำกัด"></div>
+        <div class="form-group"><div class="form-label">ประเภทสินค้า</div><select class="form-control"><option selected>อะไหล่</option><option>วัสดุ</option></select></div>
+        <div class="form-group"><div class="form-label">เบอร์โทรศัพท์</div><input class="form-control" value="02-xxx-1234"></div>
+        <div class="form-group"><div class="form-label">อีเมล</div><input class="form-control" value="atech@email.com"></div>
+        <div class="form-group"><div class="form-label">เครดิตเทอม (วัน)</div><input type="number" class="form-control" value="45"></div>
+        <div class="form-group"><div class="form-label">WHT%</div><select class="form-control"><option>3%</option></select></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-edit-supplier')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="closeModal('modal-edit-supplier');showNotification('✅ บันทึกข้อมูลคู่ค้าแล้ว')">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Import -->
+<div class="modal-bg" id="modal-import">
+  <div class="modal">
+    <div class="modal-header"><h3>นำเข้าข้อมูล (.xlsx / .csv)</h3><button class="close-btn" onclick="closeModal('modal-import')">✕</button></div>
+    <div class="modal-body">
+      <div class="alert alert-info">รองรับไฟล์ .xlsx, .xls และ .csv (UTF-8 with BOM) ภาษาไทยครบถ้วน</div>
+      <label class="img-upload-box">
+        <input type="file" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleImport(this)">
+        📁 คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวางที่นี่<br>
+        <span style="font-size:11px">.xlsx, .xls, .csv</span>
+      </label>
+    </div>
+    <div class="modal-footer"><button class="btn" onclick="closeModal('modal-import')">ปิด</button></div>
+  </div>
+</div>
+
+<!-- Modal: New Claim -->
+<div class="modal-bg" id="modal-new-claim">
+  <div class="modal">
+    <div class="modal-header"><h3>บันทึกเคลมสินค้า</h3><button class="close-btn" onclick="closeModal('modal-new-claim')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><div class="form-label">เลข PO อ้างอิง</div><select class="form-control"><option>PO-2025-0082</option><option>PO-2025-0083</option></select></div>
+        <div class="form-group"><div class="form-label">สินค้าที่มีปัญหา</div><input class="form-control" placeholder="ระบุชื่อสินค้า"></div>
+        <div class="form-group"><div class="form-label">จำนวนที่เสียหาย</div><input type="number" class="form-control" placeholder="0"></div>
+        <div class="form-group"><div class="form-label">ประเภทปัญหา</div><select class="form-control"><option>ชำรุด</option><option>ขนาดผิด</option><option>จำนวนขาด</option><option>อื่นๆ</option></select></div>
+      </div>
+      <div class="form-group mt-2"><div class="form-label">รายละเอียดปัญหา</div><textarea class="form-control" rows="3" placeholder="อธิบายปัญหาโดยละเอียด"></textarea></div>
+      <div class="form-group mt-2">
+        <div class="form-label">อัปโหลดรูปภาพหลักฐาน (บีบอัดอัตโนมัติ)</div>
+        <label class="img-upload-box">
+          <input type="file" accept="image/*" multiple style="display:none" onchange="handleImageUpload(this)">
+          📷 คลิกเพื่ออัปโหลดรูปภาพ (รองรับมือถือ)<br>
+          <span style="font-size:11px">ระบบบีบอัดรูปอัตโนมัติ — ไม่เกิน 1MB/รูป</span>
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-new-claim')">ยกเลิก</button>
+      <button class="btn btn-primary" onclick="closeModal('modal-new-claim');showNotification('⚠️ บันทึกเคลมแล้ว! ส่งอีเมลแจ้งซัพพลายเออร์อัตโนมัติ 📧')">บันทึกและส่งอีเมล</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: View Claim -->
+<div class="modal-bg" id="modal-view-claim">
+  <div class="modal">
+    <div class="modal-header"><h3>เคลม CLM-2025-001</h3><button class="close-btn" onclick="closeModal('modal-view-claim')">✕</button></div>
+    <div class="modal-body">
+      <div class="alert alert-warning">⏳ รอซัพพลายเออร์ตอบกลับ — ส่งอีเมลแจ้งเมื่อ 16/06/2025</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div><div class="form-label">PO</div><div class="font-600">PO-2025-0079</div></div>
+        <div><div class="form-label">ซัพพลายเออร์</div><div class="font-600">หจก. บี ซัพพลาย</div></div>
+        <div><div class="form-label">สินค้า</div><div>ลูกปืน 6205</div></div>
+        <div><div class="form-label">จำนวนเสียหาย</div><div class="color-danger font-600">3 ชิ้น</div></div>
+      </div>
+      <div class="form-group mt-2"><div class="form-label">รายละเอียด</div><div style="padding:8px;background:var(--surface-2);border-radius:var(--radius);font-size:13px">ลูกปืนแตกร้าวจำนวน 3 ชิ้น ตรวจพบขณะรับสินค้าเข้าคลัง</div></div>
+      <div class="form-group mt-2"><div class="form-label">สถานะการอัปเดต</div>
+        <div class="timeline mt-2">
+          <div class="tl-item"><div class="tl-dot" style="background:var(--success)"></div><div class="tl-content"><div>ส่งอีเมลแจ้งเคลม <span style="color:var(--text-muted);font-size:11px">16/06/2025 08:45</span></div></div></div>
+          <div class="tl-item"><div class="tl-dot" style="background:var(--warning)"></div><div class="tl-content"><div>รอซัพพลายเออร์ยืนยัน <span style="color:var(--text-muted);font-size:11px">16/06/2025 10:00</span></div></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-view-claim')">ปิด</button>
+      <button class="btn btn-primary" onclick="closeModal('modal-view-claim');showNotification('✅ บันทึกการแก้ไขแล้ว')">บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- Notification Toast -->
+<div class="notification" id="notification"></div>
+
+<script>
+// ===== NAVIGATION =====
+function showPage(id, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  if (el) el.classList.add('active');
+  const titles = {
+    'dashboard': 'แดชบอร์ดภาพรวม',
+    'price-compare': 'เปรียบเทียบราคา',
+    'pr': 'ใบขอซื้อ (PR)',
+    'po': 'ใบสั่งซื้อ (PO)',
+    'tracking': 'ติดตามสถานะ',
+    'receiving': 'ตรวจรับสินค้า',
+    'claim': 'เคลมสินค้า',
+    'suppliers': 'ฐานข้อมูลซัพพลายเออร์',
+    'email': 'ระบบส่งอีเมล'
+  };
+  document.getElementById('topbar-title').textContent = titles[id] || id;
+  closeSidebar();
+  window.scrollTo(0, 0);
+}
+
+// ===== SIDEBAR =====
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  const ov = document.getElementById('overlay');
+  sb.classList.toggle('open');
+  ov.classList.toggle('show');
+}
+function closeSidebar() {
+  if (window.innerWidth <= 768) {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('overlay').classList.remove('show');
+  }
+}
+
+// ===== MODALS =====
+function showModal(id, data) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('.modal-bg').forEach(m => {
+  m.addEventListener('click', function(e) { if (e.target === this) this.classList.remove('show'); });
+});
+
+// ===== NOTIFICATION =====
+let notifTimer;
+function showNotification(msg) {
+  const el = document.getElementById('notification');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(notifTimer);
+  notifTimer = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+// ===== TRACKING FILTER =====
+function filterTracking(val) {
+  const items = { somchai: 'track-somchai', malee: 'track-malee', wichai: 'track-wichai' };
+  if (val === 'all') {
+    Object.values(items).forEach(id => { const el = document.getElementById(id); if (el) el.style.display = ''; });
+  } else {
+    Object.entries(items).forEach(([k, id]) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = k === val ? '' : 'none';
+    });
+  }
+}
+
+// ===== RECEIVING =====
+function confirmReceive(btn, id) {
+  btn.textContent = '✓ รับแล้ว';
+  btn.style.background = '#15803d';
+  btn.style.borderColor = '#15803d';
+  btn.disabled = true;
+  showNotification('✅ รับสินค้าแล้ว! ระบบบันทึก Digital Sign-off เรียบร้อย');
+}
+
+// ===== ADD PR ITEM =====
+function addPRItem() {
+  const tbody = document.getElementById('pr-items');
+  const tr = document.createElement('tr');
+  tr.innerHTML = '<td><input class="form-control" placeholder="ชื่อสินค้า"></td><td><input class="form-control" placeholder="Part No."></td><td><input type="number" class="form-control" value="1"></td><td><select class="form-control"><option>ชิ้น</option><option>ถัง</option><option>ม้วน</option><option>กล่อง</option><option>คู่</option></select></td><td><input type="number" class="form-control" placeholder="฿0"></td><td><button class="btn btn-sm btn-danger" onclick="this.closest(\'tr\').remove()">✕</button></td>';
+  tbody.appendChild(tr);
+}
+
+// ===== ADD SUPPLIER =====
+function addSupplier() {
+  closeModal('modal-new-supplier');
+  showNotification('✅ เพิ่มคู่ค้าใหม่เรียบร้อย!');
+}
+
+// ===== HANDLE IMPORT =====
+function handleImport(input) {
+  if (!input.files[0]) return;
+  const file = input.files[0];
+  showNotification('📂 กำลังนำเข้าไฟล์: ' + file.name + ' ...');
+  setTimeout(() => showNotification('✅ นำเข้าข้อมูลสำเร็จ! อัปเดต ' + Math.floor(Math.random()*20+5) + ' รายการ'), 1500);
+  closeModal('modal-import');
+}
+
+// ===== HANDLE IMAGE UPLOAD =====
+function handleImageUpload(input) {
+  if (!input.files.length) return;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  Array.from(input.files).forEach(file => {
+    const img = new Image();
+    img.onload = function() {
+      const maxW = 1200, maxH = 900;
+      let w = img.width, h = img.height;
+      if (w > maxW) { h = h * maxW / w; w = maxW; }
+      if (h > maxH) { w = w * maxH / h; h = maxH; }
+      canvas.width = w; canvas.height = h;
+      ctx.drawImage(img, 0, 0, w, h);
+      showNotification('📷 บีบอัดรูปภาพ "' + file.name + '" สำเร็จ! (' + Math.round(w) + 'x' + Math.round(h) + ')');
+    };
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+// ===== EXPORT XLSX =====
+function exportXLSX(tableId, filename) {
+  try {
+    const table = document.getElementById(tableId);
+    if (!table) { showNotification('❌ ไม่พบตารางข้อมูล'); return; }
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.table_to_sheet(table);
+    XLSX.utils.book_append_sheet(wb, ws, filename.substring(0, 30));
+    XLSX.writeFile(wb, filename + '_' + new Date().toLocaleDateString('th-TH').replace(/\//g,'-') + '.xlsx');
+    showNotification('✅ ดาวน์โหลด ' + filename + '.xlsx สำเร็จ!');
+  } catch(e) { showNotification('❌ เกิดข้อผิดพลาด: ' + e.message); }
+}
+
+// ===== EXPORT CSV (UTF-8 BOM) =====
+function exportCSV(tableId, filename) {
+  try {
+    const table = document.getElementById(tableId);
+    if (!table) { showNotification('❌ ไม่พบตารางข้อมูล'); return; }
+    const rows = [];
+    table.querySelectorAll('tr').forEach(tr => {
+      const cells = [];
+      tr.querySelectorAll('th, td').forEach(cell => {
+        const text = cell.innerText.replace(/"/g, '""').replace(/\n/g, ' ');
+        cells.push('"' + text + '"');
+      });
+      if (cells.length) rows.push(cells.join(','));
+    });
+    const csvContent = '\ufeff' + rows.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename + '_' + new Date().toLocaleDateString('th-TH').replace(/\//g,'-') + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showNotification('✅ ดาวน์โหลด ' + filename + '.csv (UTF-8 BOM) สำเร็จ!');
+  } catch(e) { showNotification('❌ เกิดข้อผิดพลาด: ' + e.message); }
+}
+
+// ===== RESPONSIVE CHECK =====
+function checkLayout() {
+  const isMobile = window.innerWidth <= 768;
+  document.getElementById('hamburger').style.display = isMobile ? 'flex' : 'none';
+}
+window.addEventListener('resize', checkLayout);
+checkLayout();
+</script>
+</body>
+</html>
